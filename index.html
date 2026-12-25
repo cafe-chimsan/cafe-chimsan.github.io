@@ -293,6 +293,19 @@ function scene(){
   const LB=[...line([[.42,.985],[.56,.925],[.685,.845],[.74,.815],[.8,.775]],26,0,0),...line([[.31,.33],[.42,.34],[.52,.37],[.62,.43],[.68,.52]],16,0,0,.02),
     ...line([[.42,.17],[.55,.22],[.68,.26],[.8,.36]],16,0,0,.02),...line([[.5,.53],[.6,.5],[.7,.58],[.72,.7]],12,0,0,.02)];
 
+  // 카페 건물의 창 (사진 속 픽셀 위치, 900×506 기준)
+  const tl=y=>553.5+(y-366.5)*3/77,tr=y=>565+(y-367)*5/79;
+  const WIN=[[[520.5,406],[535.5,406],[536,430],[521,430]],[[553.5,366.5],[565,367],[570,446],[556.5,443.5]],[[557,451],[561.5,451.5],[561.5,469],[557,469]]];
+  const BARS=[[528,406,528.5,430],[520.7,418.5,535.8,418.5],[557.6,366.7,561.6,444],...[379,390,401,412,423,434].map(y=>[tl(y),y,tr(y),y+.3])];
+  function windows(f,a){
+    if(a<=0)return;const P=(x,y)=>at(TA,f,x/900,y/506);
+    for(const w of WIN){g.globalAlpha=a;g.beginPath();for(const [x,y] of w)g.lineTo(...P(x,y));g.closePath();
+      const t=P(0,w[0][1])[1],b=P(0,w[2][1])[1],q=g.createLinearGradient(0,t,0,b);q.addColorStop(0,'#fff0b8');q.addColorStop(1,'#ffbf5a');g.fillStyle=q;g.fill()}
+    g.globalAlpha=a*.6;g.strokeStyle='#4a3216';g.lineWidth=max(.6,f.s*.8);g.beginPath();for(const [x,y,u,v] of BARS){g.moveTo(...P(x,y));g.lineTo(...P(u,v))}g.stroke();
+    g.globalCompositeOperation='lighter';g.globalAlpha=a*.3;
+    for(const w of WIN){const c=P((w[0][0]+w[2][0])/2,(w[0][1]+w[2][1])/2),q=(w[2][1]-w[0][1])*f.s*2.4;g.drawImage(WARM,c[0]-q/2,c[1]-q/2,q,q)}
+    g.globalCompositeOperation='source-over';g.globalAlpha=1}
+
   let W=1,H=1,D=1,wide=false,cx=0;
   const fit=(im,v)=>{const s=max(W/im.width,H/im.height)*v.z,w=W/s,h=H/s;return{s,w,h,x:clamp(v.x*im.width-w/2,0,im.width-w),y:clamp(v.y*im.height-h/2,0,im.height-h)}};
   const at=(im,f,x,y)=>[(x*im.width-f.x)*f.s,(y*im.height-f.y)*f.s];
@@ -374,7 +387,8 @@ function scene(){
     // 배경 사진
     g.globalAlpha=1;g.drawImage(TA,fa.x,fa.y,fa.w,fa.h,0,0,W,H);
     if(mix<1){
-      g.globalCompositeOperation='lighter';g.globalAlpha=shine*.7*(1-mix);const c=at(TA,fa,.617,.845),q=fa.s*230;g.drawImage(WARM,c[0]-q/2,c[1]-q/2,q,q);   // 카페 창에 불이 켜진다
+      windows(fa,(1-mix)*(lit<.62?0:min(1,(lit-.62)/.1)*(lit<.74&&!calm?.65+.35*sin(time*38):1)));   // 전구가 건물에 닿으면 창에 불이 켜진다
+      g.globalCompositeOperation='lighter';g.globalAlpha=shine*.32*(1-mix);const c=at(TA,fa,.617,.845),q=fa.s*230;g.drawImage(WARM,c[0]-q/2,c[1]-q/2,q,q);   // 카페 창에 불이 켜진다
       bulbs(LA,TA,fa,1-mix,lit>0?lit:-1);g.globalCompositeOperation='source-over'}
     if(mix>0){g.globalAlpha=mix;g.drawImage(TB,fb.x,fb.y,fb.w,fb.h,0,0,W,H);g.globalCompositeOperation='lighter';bulbs(LB,TB,fb,mix,1);g.globalCompositeOperation='source-over'}
     g.globalAlpha=1;
