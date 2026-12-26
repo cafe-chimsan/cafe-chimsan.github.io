@@ -37,6 +37,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #msg p+p{font-size:max(15px,min(4.8vw,2.6vh));font-weight:700;color:#ffe08a}
 #snd{position:fixed;z-index:3;top:2px;left:2px;width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:#08112a99;color:#ffe9a8;cursor:pointer}
 #snd svg{display:block;width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round}#snd path+path{fill:none}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
+#tune{position:fixed;z-index:3;top:2px;right:calc(var(--pw) + 2px);width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:#08112a99;color:#ffe9a8;cursor:pointer}
+#tune svg{display:block;width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#songs{position:fixed;z-index:3;top:50px;right:calc(var(--pw) + 6px);display:grid;padding:6px;border-radius:14px;background:#0a1430f5;box-shadow:0 6px 24px #000a}
+#songs button{min-height:44px;padding:0 14px 0 34px;position:relative;border:0;border-radius:10px;background:none;color:#e3ebff;font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+#songs button[aria-pressed=true]{background:#ffe08a22;color:#ffe08a}#songs button[aria-pressed=true]::before{content:"✓";position:absolute;left:12px}
 #share{position:fixed;inset-inline:0;bottom:0;max-height:61%;overflow:auto;padding:14px 16px calc(12px + env(safe-area-inset-bottom));background:#0a1430f5;border-radius:22px 22px 0 0;transform:translateY(105%);visibility:hidden;transition:transform .7s cubic-bezier(.2,.8,.2,1),visibility .7s}
 #share.on{transform:none;visibility:visible}
 #share>*{max-width:440px;margin-inline:auto}
@@ -81,6 +86,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffd6
 <button id="tap"><i></i><span id="hint"></span></button>
 <div class="t" id="msg"><h1 id="m1"></h1><p id="m2"></p><p id="m3"></p></div>
 <button id="snd" aria-label="음악 끄기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="none" d="M3 9v6h4l5 4V5L7 9z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+<button id="tune" aria-label="배경음악 고르기" aria-expanded="false" aria-controls="songs" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
+<div id="songs" role="group" aria-label="배경음악" hidden></div>
 <section id="share" aria-label="카드 보내기">
   <div id="make">
     <p>💙 내 이름을 넣어 보내세요</p>
@@ -230,33 +237,59 @@ $('save').onclick=()=>{
 $('edit').onclick=()=>{panel(false);$('name').focus()};
 addEventListener('hashchange',()=>{const n=readName();if(n!==name){setName(n);panel(false);go('intro')}});
 
-// ───── 음악: 고요한 밤 거룩한 밤 (F. X. 그루버, 1818) – 음원 파일 없이 바로 연주 ─────
+// ───── 음악: 음원 파일 없이 바로 연주합니다. 모두 저작권 보호기간이 끝난 곡입니다 ─────
+//   고요한 밤 거룩한 밤 (F. X. 그루버, 1818) · 징글벨 (J. L. 피어폰트, 1857) · 위 위시 유 어 메리 크리스마스 (영국 전통 캐럴)
 const music=(()=>{
-  const BEAT=.38;                                  // 8분음표 하나의 길이(초). 크게 하면 느려집니다.
-  // [음높이(MIDI), 길이(8분음표)]
-  const a=[[67,3],[69,1],[67,2],[64,6]], b=[[69,4],[69,2],[72,3],[71,1],[69,2],...a];
-  const tune=[...a,...a,[74,4],[74,2],[71,6],[72,4],[72,2],[67,6],...b,...b,[74,4],[74,2],[77,3],[74,1],[71,2],[72,6],[76,6],[72,3],[67,1],[64,2],[67,3],[65,1],[62,2],[60,12]];
-  const chord={C:[48,55,60,64],G:[43,55,59,62],G7:[43,53,59,62],F:[41,53,57,60]};
-  const bars='C C C C G G7 C C F F C C F F C C G G7 C C C G7 C C'.split(' '), len=bars.length*6;
-  const at={};let q=0;for(const [n,d] of tune){at[q]=[n,d];q+=d}
-  let ctx,out,pad,i=0,next=0,on=false,full=false;
+  // tune: [음높이(MIDI), 길이(8분음표)], 음높이 0은 쉼표. bars: 마디마다 화음 하나.
+  // beat: 8분음표 하나의 길이(초). 크게 하면 느려집니다. bar: 한 마디의 8분음표 수. arp: 반주가 칠 화음 음의 순서(-1은 쉼). ring: 종소리 여운(초)
+  const chord={C:[48,55,60,64],G:[43,55,59,62],G7:[43,53,59,62],F:[41,53,57,60],D:[38,54,57,62],D7:[38,54,60,62],Am:[45,57,60,64],A7:[45,55,61,64],B7:[47,57,63,66],Em:[40,55,59,64]};
+  const silent=()=>{
+    const a=[[67,3],[69,1],[67,2],[64,6]], b=[[69,4],[69,2],[72,3],[71,1],[69,2],...a];
+    return[...a,...a,[74,4],[74,2],[71,6],[72,4],[72,2],[67,6],...b,...b,[74,4],[74,2],[77,3],[74,1],[71,2],[72,6],[76,6],[72,3],[67,1],[64,2],[67,3],[65,1],[62,2],[60,12]];
+  };
+  const jingle=()=>{
+    const a=[[62,2],[71,2],[69,2],[67,2]], b=[[64,2],[72,2],[71,2],[69,2]];
+    const c=[[71,2],[71,2],[71,4],[71,2],[71,2],[71,4],[71,2],[74,2],[67,3],[69,1],[71,8],[72,2],[72,2],[72,3],[72,1],[72,2],[71,2],[71,2],[71,1],[71,1]];
+    return[...a,[62,6],[62,1],[62,1],...a,[64,8],...b,[66,8],[74,2],[74,2],[72,2],[69,2],[71,8],
+      ...a,[62,8],...a,[64,6],[64,2],...b,[74,2],[74,2],[74,2],[74,2],[76,2],[74,2],[72,2],[69,2],[67,4],[74,4],
+      ...c,[71,2],[69,2],[69,2],[71,2],[69,4],[74,4],...c,[74,2],[74,2],[72,2],[69,2],[67,8]];
+  };
+  const wish=()=>{
+    const end=[[64,2],[69,2],[66,2]];
+    const a=[[67,2],[67,1],[69,1],[67,1],[66,1],[64,2],[64,2],[64,2],[69,2],[69,1],[71,1],[69,1],[67,1],[66,2],[62,2],[62,2],[71,2],[71,1],[72,1],[71,1],[69,1],[67,2],[64,2],[62,1],[62,1],...end];
+    return[[0,4],[62,2],...a,[67,4],[62,2],[67,2],[67,2],[67,2],[66,4],[66,2],[67,2],[66,2],[64,2],[62,4],[69,2],[71,2],[69,2],[67,2],[74,2],[62,2],[62,1],[62,1],...end,[67,4],[62,2],...a,[67,6]];
+  };
+  // 맨 위가 기본곡입니다.
+  const SONGS=[
+    {name:'고요한 밤 거룩한 밤',beat:.38,bar:6,arp:[0,1,2,3,2,1],ring:1.1,tune:silent(),bars:'C C C C G G7 C C F F C C F F C C G G7 C C C G7 C C'},
+    {name:'징글벨',beat:.17,bar:8,arp:[0,-1,2,-1,1,-1,3,-1],ring:.7,tune:jingle(),bars:'G G G C Am D D7 G G G G C Am D D7 G G G G G C G A7 D G G G G C G D7 G'},
+    {name:'위 위시 유 어 메리 크리스마스',beat:.21,bar:6,arp:[0,-1,2,-1,3,-1],ring:.8,tune:wish(),bars:'G G C A7 D B7 Em D7 G G D A7 D G G D7 G G C A7 D B7 Em D7 G'}
+  ].map(s=>{const bars=s.bars.split(' '),at={};let q=0;for(const [n,d] of s.tune){if(n)at[q]=[n,d];q+=d}return{...s,bars,at,len:bars.length*s.bar}});
+  let ctx,out,bus,pad,song=SONGS[0],i=0,next=0,on=false,full=false;
   const hz=n=>440*2**((n-69)/12);
-  function tone(type,f,t,vol,att,dur,to=out){
+  function tone(type,f,t,vol,att,dur,to=bus){
     const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
     o.connect(g).connect(to);o.start(t);o.stop(t+dur+.05);
   }
   const bell=(n,t,vol,dur)=>{const f=hz(n);tone('sine',f,t,vol,.004,dur);tone('sine',f*2,t,vol*.3,.003,dur*.6);tone('sine',f*4.07,t,vol*.1,.002,.25)};
   function play(k,t){
-    const c=chord[bars[k/6|0]],m=k%6,n=at[k];
-    tone('triangle',hz(c[[0,1,2,3,2,1][m]]),t,m?.05:.08,.008,1.1);                      // 반주
-    if(n){const d=n[1]*BEAT;bell(n[0]+12,t,.16,d+1.1);if(full){tone('triangle',hz(n[0]),t,.06,.05,d+.4);bell(n[0]+24,t,.02,.8)}}
-    if(full&&!m)for(const x of c.slice(1))for(const e of[-1,1])tone('sawtooth',hz(x)*(1+e*.003),t,.022,.7,6*BEAT+.7,pad); // 상자를 연 뒤 현악
+    const {beat,bar,arp,ring}=song,c=chord[song.bars[k/bar|0]],m=k%bar,n=song.at[k];
+    if(arp[m]>=0)tone('triangle',hz(c[arp[m]]),t,m?.05:.08,.008,ring);                      // 반주
+    if(n){const d=n[1]*beat;bell(n[0]+12,t,.16,d+ring);if(full){tone('triangle',hz(n[0]),t,.06,.05,d+.4);bell(n[0]+24,t,.02,.8)}}
+    if(full&&!m)for(const x of c.slice(1))for(const e of[-1,1])tone('sawtooth',hz(x)*(1+e*.003),t,.022,min(.7,bar*beat/2),bar*beat+.7,pad); // 상자를 연 뒤 현악
   }
   function tick(){
     if(!ctx||ctx.state!=='running')return;
     if(next<ctx.currentTime)next=ctx.currentTime+.1;
-    while(next<ctx.currentTime+1.2){play(i,next);i=(i+1)%len;next+=BEAT}
+    while(next<ctx.currentTime+1.2){play(i,next);i=(i+1)%song.len;next+=song.beat}
+  }
+  // 곡마다 통로를 새로 만들어, 곡을 바꾸면 미리 잡아 둔 앞 곡의 음을 함께 줄인다
+  function open(){
+    const old=bus,t=ctx.currentTime;
+    if(old){old.gain.setValueAtTime(1,t);old.gain.linearRampToValueAtTime(0,t+.15);setTimeout(()=>old.disconnect(),1000)}
+    bus=ctx.createGain();bus.connect(out);pad=ctx.createBiquadFilter();pad.type='lowpass';pad.frequency.value=900;pad.connect(bus);
+    i=0;next=t+.2;
   }
   function start(){
     if(ctx)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
@@ -264,13 +297,20 @@ const music=(()=>{
     const lim=ctx.createDynamicsCompressor();lim.threshold.value=-10;lim.connect(ctx.destination);out.connect(lim);
     const n=ctx.sampleRate*2.2|0,ir=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let k=0;k<n;k++)d[k]=(random()*2-1)*(1-k/n)**3}
     const room=ctx.createConvolver(),wet=ctx.createGain();room.buffer=ir;wet.gain.value=.35;out.connect(room).connect(wet).connect(lim);   // 울림
-    pad=ctx.createBiquadFilter();pad.type='lowpass';pad.frequency.value=900;pad.connect(out);
-    setInterval(tick,150);
+    open();setInterval(tick,150);
   }
   const sync=()=>{if(ctx){const p=on&&!document.hidden?ctx.resume():ctx.suspend();p.then(tick).catch(()=>{})}};
-  function set(v){on=v;if(v)try{start()}catch(e){}sync();$('snd').hidden=false;$('snd').classList.toggle('off',!v);$('snd').setAttribute('aria-label',v?'음악 끄기':'음악 켜기')}
+  function set(v){on=v;if(v)try{start()}catch(e){}sync();$('snd').hidden=$('tune').hidden=false;$('snd').classList.toggle('off',!v);$('snd').setAttribute('aria-label',v?'음악 끄기':'음악 켜기')}
   document.addEventListener('visibilitychange',sync);
   $('snd').onclick=()=>set(!on);
+  const menu=v=>{$('songs').hidden=!v;$('tune').setAttribute('aria-expanded',v)};
+  const mark=()=>[...$('songs').children].forEach((b,j)=>b.setAttribute('aria-pressed',SONGS[j]===song));
+  SONGS.forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=s.name;$('songs').append(b);
+    b.onclick=()=>{menu(false);$('tune').focus();if(s!==song){song=s;if(ctx)open();mark()}set(true)}});   // 음소거 중에 곡을 고르면 소리도 켠다
+  mark();
+  $('tune').onclick=()=>menu($('songs').hidden);
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#songs,#tune'))menu(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('songs').hidden){menu(false);$('tune').focus()}});
   return{first(){if(!ctx)set(true)},full(v){full=v},set};
 })();
 
