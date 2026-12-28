@@ -339,19 +339,30 @@ function scene(){
   const lin=(x,x0,y0,x1,y1,...cs)=>{const q=x.createLinearGradient(x0,y0,x1,y1);cs.forEach((c,i)=>Array.isArray(c)?q.addColorStop(c[0],c[1]):q.addColorStop(i/(cs.length-1),c));return q};
   const glow=c=>mk(64,64,x=>{const q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,c);q.addColorStop(.35,c+'77');q.addColorStop(1,c+'00');x.fillStyle=q;x.fillRect(0,0,64,64)});
   const EMBER=glow('#ffb545'),WARM=glow('#ff9a3c'),WHITE=glow('#fff4dc'),SUNG=glow('#ff7a3c');
-  // 사진 색 입히기: [합성 방식, 진하기, 위→아래 색]
-  const tone=(im,...L)=>mk(im.naturalWidth,im.naturalHeight,(x,w,h)=>{x.drawImage(im,0,0);for(const [op,a,...cs] of L){x.globalCompositeOperation=op;x.globalAlpha=a;x.fillStyle=lin(x,0,0,0,h,...cs);x.fillRect(0,0,w,h)}});
   const PA=$('pa'),PB=$('pb');
+  // 사진에서 하늘만 골라낸 그림. 나뭇가지와 산, 건물은 비어 있어서 하늘빛과 해가 그 뒤로 간다
+  const up=(x,a,b)=>ease((x-a)/(b-a));
+  const ZA=2,ZB=1.5;   // 가지 끝이 각지지 않도록 사진을 키워서 다룬다
+  const skyOf=(im,Z,test)=>mk(im.naturalWidth*Z,im.naturalHeight*Z,(x,w,h)=>{x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h),p=d.data;
+    for(let i=0,k=0;i<h;i++)for(let j=0;j<w;j++,k+=4){p[k+3]=255*test(p[k],p[k+1],p[k+2],j/w,i/h);p[k]=p[k+1]=p[k+2]=255}x.putImageData(d,0,0)});
+  const MA=skyOf(PA,ZA,(r,g,b,x,y)=>y>.8||(y>.72&&x>.6&&x<.68)||(y>.77&&x>.565)||(y>.6&&x>.79)?0:up(b,105,165)*up(b-r,-12,4)*(1-up(y,.76,.8)));
+  const MB=skyOf(PB,ZB,(r,g,b,x,y)=>y>.6||x>.93?0:up(b-r,18,60)*up(b,85,135)*(1-up(y,.56,.6)));
+  // land: 땅과 나무에 곱하는 색, sky: 하늘에 입히는 색, sun: [해 위치, 둘레 빛의 세기]
+  const tone=(im,mask,land,sky,a,sun)=>mk(mask.width,mask.height,(x,w,h)=>{x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);x.globalCompositeOperation='multiply';x.fillStyle=lin(x,0,0,0,h,...land);x.fillRect(0,0,w,h);
+    const S=mk(w,h,s=>{s.fillStyle=lin(s,0,0,0,h*sun[1]*1.04,...sky);s.fillRect(0,0,w,h);const X=w*sun[0],Y=h*sun[1],R=h*.62,q=s.createRadialGradient(X,Y,0,X,Y,R);q.addColorStop(0,`rgba(255,240,190,${sun[2]})`);q.addColorStop(.25,`rgba(255,205,125,${sun[2]*.75})`);q.addColorStop(1,'rgba(255,170,110,0)');s.fillStyle=q;s.fillRect(0,0,w,h);
+      s.globalCompositeOperation='destination-in';s.drawImage(mask,0,0)});
+    x.globalCompositeOperation='source-over';x.globalAlpha=a;x.drawImage(S,0,0)});
+  const SUNA=[[.385,.70],[.572,.60]],SUNB=[.335,.484],SUNW=[.15,.487];   // 사진 속 해 위치: 카페 사진 [뜨기 전, 뜬 뒤], 호수 사진 [세로 화면], [가로 화면]
   // 새벽 카페, 해가 뜬 카페, 해 뜨는 호수
-  const [TA,TA2,TB]=[tone(PA,['color',.6,'#3d4a86','#8a5f8e','#b9707a'],['multiply',1,'#5a639f','#8f7fae','#a988a0']),
-      tone(PA,['color',.7,'#7f8fc4','#f0a884','#ffb888'],['multiply',.9,'#b9bfe2','#ffd0ae','#ffdcc0'],['soft-light',.5,'#ffd9b8','#ffe9cf','#fff']),
-      tone(PB,['color',.72,'#7488bf','#eaa592','#f3cbb0'],['screen',.55,'#33406e','#a8685c','#4a342c'],['multiply',.4,'#d3d6ee','#ffe0cc','#ffe9d8'])];
+  const TA=tone(PA,MA,['#4d5488','#5c5380','#6a5a80'],['#2c3568','#6a5590','#c9788a','#f0a07c'],.86,[...SUNA[0],.35]),
+    TA2=tone(PA,MA,['#b49aa0','#c99a86','#f0c8a8'],['#6f86c2','#b7a0c4','#f6b795','#ffdca0'],.84,[...SUNA[1],.95]),
+    TB=tone(PB,MB,['#a0838c','#b08070','#f0c4a4'],['#5f78b8','#a493c2','#f2ab95','#ffd79a'],.9,[...SUNB,.95]);
 
   const line=(pts,n,sag=0)=>{const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
     return Array.from({length:n},(_,k)=>{const d=k/(n-1)*L[L.length-1];let i=1;while(i<pts.length-1&&L[i]<d)i++;const u=(d-L[i-1])/(L[i]-L[i-1]||1),a=pts[i-1],b=pts[i];return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u+sag*sin(u*PI)]})};
   // 청사초롱 줄 [사진 속 시작, 끝, 처짐, 등 개수, 켜지는 순서]
   const RA=[[[.27,.70],[.385,.70],.035,3,.1],[[.385,.70],[.5,.715],.035,3,.3],[[.5,.715],[.612,.70],.03,3,.5],[[.612,.70],[.70,.72],.025,3,.75]];
-  const RB=[[[.2,.445],[.44,.455],.045,3,0],[[.44,.455],[.68,.43],.045,3,0],[[.68,.43],[.9,.44],.04,3,0]];
+  const RB=[[[.41,.395],[.64,.38],.04,3,0],[[.64,.38],[.9,.39],.04,3,0]];
 
   // 카페 건물의 창 (사진 속 픽셀 위치, 900×506 기준)
   const WIN=[[[520.5,406],[535.5,406],[536,430],[521,430]],[[553.5,366.5],[565,367],[570,446],[556.5,443.5]],[[557,451],[561.5,451.5],[561.5,469],[557,469]]];
@@ -359,8 +370,8 @@ function scene(){
   function windows(f,a){
     if(a<=0)return;const P=(x,y)=>at(TA,f,x/900,y/506);
     for(const w of WIN){g.globalAlpha=a*.9;g.beginPath();for(const [x,y] of w)g.lineTo(...P(x,y));g.closePath();g.fillStyle='#ffd384';g.fill();
-      g.globalCompositeOperation='lighter';g.globalAlpha=a*.3;const c=P((w[0][0]+w[2][0])/2,(w[0][1]+w[2][1])/2),q=(w[2][1]-w[0][1])*f.s*2.4;g.drawImage(WARM,c[0]-q/2,c[1]-q/2,q,q);g.globalCompositeOperation='source-over'}
-    g.globalAlpha=a*.75;g.strokeStyle='#4a3216';g.lineWidth=max(.6,f.s*.8);g.beginPath();for(const [x,y,u,v] of BARS){g.moveTo(...P(x,y));g.lineTo(...P(u,v))}g.stroke();
+      g.globalCompositeOperation='lighter';g.globalAlpha=a*.3;const c=P((w[0][0]+w[2][0])/2,(w[0][1]+w[2][1])/2),q=(w[2][1]-w[0][1])*f.s*ZA*2.4;g.drawImage(WARM,c[0]-q/2,c[1]-q/2,q,q);g.globalCompositeOperation='source-over'}
+    g.globalAlpha=a*.75;g.strokeStyle='#4a3216';g.lineWidth=max(.6,f.s*ZA*.8);g.beginPath();for(const [x,y,u,v] of BARS){g.moveTo(...P(x,y));g.lineTo(...P(u,v))}g.stroke();
     g.globalAlpha=1}
 
   let W=1,H=1,D=1,wide=false,cx=0;
@@ -405,7 +416,7 @@ function scene(){
     x.strokeStyle='#4a2a1c';x.lineWidth=h*.022;x.beginPath();x.moveTo(-w*.3,h*.09);x.lineTo(0,0);x.lineTo(w*.3,h*.09);x.stroke();
     x.strokeStyle=on?'#ffd06a':'#a8864c';x.lineWidth=h*.03;x.beginPath();x.moveTo(0,h*.78);x.lineTo(0,h*.99);x.stroke();x.restore()}
   const LON=mk(100,200,x=>lantern(x,50,2,190,1)),LOFF=mk(100,200,x=>lantern(x,50,2,190,0));
-  function ropes(R,im,f,a,litTo,h=clamp(f.s*20,30,58)){
+  function ropes(R,im,f,a,litTo,h=clamp(f.s*ZA*20,30,58)){
     for(const [p,q,sag,n,o] of R){const pt=u=>at(im,f,p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u+sag*sin(u*PI));
       g.globalAlpha=a*.85;g.strokeStyle='#2c1d1a';g.lineWidth=max(1,h*.035);g.beginPath();for(let i=0;i<=20;i++)g.lineTo(...pt(i/20));g.stroke();
       for(let i=0;i<n;i++){const u=(i+.5)/n,[x,y]=pt(u);if(x<-60||x>W+60)continue;const on=clamp((litTo-o-u*.18)*12);
@@ -443,10 +454,14 @@ function scene(){
     g.strokeStyle='#e8bd58';g.lineWidth=s*.034;g.beginPath();g.moveTo(X-s*k*1.03,n);g.quadraticCurveTo(X,n+s*.05,X+s*k*1.03,n);g.stroke();
     for(const d of[-1,1]){g.lineWidth=s*.024;g.beginPath();g.moveTo(X+d*s*k,n+s*.005);g.quadraticCurveTo(X+d*s*(.42+op*.05),n-s*.09,X+d*s*.5,n+s*.1);g.stroke();tassel(X+d*s*.5,n+s*.1,s*.4,d<0?'#1f8a70':'#2f62c0')}
     g.restore()}
-  // 해: 나뭇가지 뒤에 있는 것처럼 사진에 겹친다
-  function sun(X,Y,R,sh,a=1){g.globalCompositeOperation='lighter';g.globalAlpha=a*(.5+.2*sh);let q=R*(5.5+sh*2);g.drawImage(SUNG,X-q/2,Y-q/2,q,q);
-    g.globalCompositeOperation='source-over';g.globalAlpha=a*.72;g.fillStyle=lin(g,X,Y-R,X,Y+R,'#ffe08a','#ff9a45');disc(g,X,Y,R);g.globalCompositeOperation='multiply';g.globalAlpha=a*.9;g.fillStyle=lin(g,X,Y-R,X,Y+R,'#ffe9a0','#ff9d55');disc(g,X,Y,R);g.globalCompositeOperation='source-over';g.globalAlpha=1}
-  const RIDGE=[[-.1,.53],[.0,.52],[.12,.495],[.2,.485],[.27,.505],[.36,.53],[.5,.53],[.62,.5],[.8,.45],[1.1,.4]];   // 호수 건너 산등성이
+  // 해: 하늘 그림(mask) 모양대로 잘라 나무와 산 뒤에 두고, 눈부신 빛만 앞으로 조금 번지게 한다
+  const SL=mk(640,640,()=>{}),SX=SL.getContext('2d'),HALO=glow('#ffb45c'),CORE=mk(256,256,x=>{const q=x.createRadialGradient(128,128,0,128,128,128);q.addColorStop(0,'#ffffff');q.addColorStop(.5,'#fffbe2');q.addColorStop(.8,'#ffeba6');q.addColorStop(.93,'#ffd878');q.addColorStop(1,'rgba(255,205,100,0)');x.fillStyle=q;x.fillRect(0,0,256,256)});
+  function sun(mask,f,X,Y,R,k,a=1){const B=R*14,l=X-B/2,t=Y-B/2,u=640/B;
+    SX.globalCompositeOperation='source-over';SX.globalAlpha=1;SX.clearRect(0,0,640,640);SX.globalAlpha=.55+.4*k;SX.drawImage(HALO,0,0,640,640);SX.drawImage(EMBER,320-R*3.4*u,320-R*3.4*u,R*6.8*u,R*6.8*u);SX.globalAlpha=1;SX.drawImage(CORE,320-R*u,320-R*u,R*2*u,R*2*u);
+    SX.globalCompositeOperation='destination-in';SX.drawImage(mask,(-f.x*f.s-l)*u,(-f.y*f.s-t)*u,mask.width*f.s*u,mask.height*f.s*u);
+    g.globalAlpha=a;g.drawImage(SL,l,t,B,B);
+    g.globalCompositeOperation='lighter';g.globalAlpha=a*(.16+.2*k)*(1+(calm?0:.05*sin(time*1.7)));g.drawImage(HALO,X-R*5,Y-R*5,R*10,R*10);g.globalAlpha=a*(.3+.15*k);g.drawImage(WHITE,X-R*1.9,Y-R*1.9,R*3.8,R*3.8);
+    g.globalCompositeOperation='source-over';g.globalAlpha=1}
 
   // 이름 글씨
   let nameW=1600;const nameC=mk(1600,420,()=>{});
@@ -476,12 +491,12 @@ function scene(){
     if(first){Object.assign(cam,CAM[wide?2:0]);first=false}
     const tv=CAM[(wide?2:0)+(phase==='intro'?0:1)],k=calm?1:1-Math.exp(-dt*1.3);for(const i in cam)cam[i]+=(tv[i]-cam[i])*k;
     const toB=phase==='open'||phase==='end'||(phase==='gift'&&clock>.1);mix=clamp(mix+dt/(calm?.01:1.3)*(toB?1:-1));
-    const fa=fit(TA,cam),fb=fit(TB,{x:wide?.5:.44,y:.42,z:1.03+(calm?0:.03*sin(time*.15))}),m0=min(W,H);
-    const bob=calm?0:sin(time*2)*3,home=[cx,H*(wide?.58:.555)],gx=cx,gy=H*(wide?.9:.85),size0=wide?H*.3:min(W*.52,H*.27);
+    const fa=fit(TA,cam),fb=fit(TB,{x:wide?.5:.385,y:.42,z:1.03+(calm?0:.03*sin(time*.15))}),m0=min(W,H);
+    const gx=cx,gy=H*(wide?.9:.85),size0=wide?H*.3:min(W*.52,H*.27);
     const nw=min((wide?cx*2:W)*.92,nameW/420*H*(wide?.24:.17)),nh=nw*420/nameW,nx=cx,ny=H*(wide?.43:.315);
-    const skyR=min(H*.105,W*.24),sky=[cx,H*(wide?.34:.27)],R0=clamp(m0*.12,36,74);
+    const rise=ease(lit),sp=at(TA,fa,SUNA[0][0]+(SUNA[1][0]-SUNA[0][0])*rise,SUNA[0][1]+(SUNA[1][1]-SUNA[0][1])*rise),R=clamp(m0*.062,22,44);
 
-    if(phase==='intro'){tapAt(home[0],home[1]+bob);$('tap').classList.toggle('on',clock>.8)}
+    if(phase==='intro'){$('tap').style.setProperty('--o','92px');tapAt(sp[0],sp[1],true);$('tap').classList.toggle('on',clock>.8)}
     else if(phase==='fly'){lit=clamp(clock/FLY);if(clock>=FLY)go('glow')}
     else if(phase==='glow'){if(clock>(calm?.5:1.7))go('gift')}
     else if(phase==='gift'){pop=ease((clock-.9)/.6);if(clock>1.8&&!$('tap').classList.contains('on')){$('hint').textContent=TEXT.hintGift;$('tap').style.setProperty('--o',55+size0*.68+'px');tapAt(gx,gy-size0*.42,true);$('tap').classList.add('on')}}
@@ -493,15 +508,14 @@ function scene(){
     // 카페 사진
     photo(TA,fa,1);photo(TA2,fa,ease(lit*1.15));
     if(mix<1)windows(fa,(1-mix)*(1-ease(lit*1.6-.6)*.55)*clamp((lit-.45)*6));
-    const rise=ease(lit),sx=home[0]+(sky[0]-home[0])*rise,sy=home[1]+(phase==='intro'?bob:0)+(H*(wide?.26:.36)-home[1])*rise;
-    if(mix<1)sun(sx,sy,R0+(skyR*1.05-R0)*rise,rise,1-mix);
+    if(mix<1)sun(MA,fa,sp[0],sp[1],R*(1+.15*rise),rise,1-mix);
     if(mix<1)ropes(RA,TA,fa,1-mix,lit>0?lit*1.15:-1);
-    if(mix>0){photo(TB,fb,mix);g.save();g.beginPath();g.moveTo(-9,-9);for(const [x,y] of RIDGE)g.lineTo(...at(TB,fb,x,y));g.lineTo(W+9,-9);g.clip();const p=at(TB,fb,wide?.3:.44,.505);sun(wide?p[0]:cx,p[1],skyR*(wide?1.7:1.35),.5,mix);g.restore();ropes(RB,TB,fb,mix,2,clamp(min(W,H)*.125,44,84))}
+    if(mix>0){photo(TB,fb,mix);sun(MB,fb,...at(TB,fb,...(wide?SUNW:SUNB)),R*1.15,1,mix);ropes(RB,TB,fb,mix,2,clamp(min(W,H)*.125,44,84))}
     // 구름, 학
     const dr=calm?0:sin(time*.25)*W*.012,cw=wide?H*.42:W*.5,W0=wide?cx*2:W;
     const c1='#fff3e6',c2='#c9574a';
-      cloud(g,W0*.06+dr,H*(wide?.44:.475)-mix*H*(wide?.0:.045),cw*.78,c1,c2,.93);cloud(g,W0*.98-dr,H*(wide?.2:.385)-mix*H*(wide?.0:.185),cw*.7,c1,c2,.93,-1);
-      const fly=calm?.3:(time*.022)%1.3;crane(W0*(.1+fly*.9),H*(wide?.3:.445)-fly*H*.09-mix*H*(wide?0:.02),m0*.17,sin(time*2.2)*.5,1,1-(wide?write:mix));crane(W0*(-.1+fly*.9),H*(wide?.38:.515)-fly*H*.09,m0*.125,sin(time*2.2+1)*.5,1,1-(wide?write:mix));
+      cloud(g,W0*.06+dr,H*(wide?.44:.475)-mix*H*(wide?.14:.075),cw*.78,c1,c2,.93);cloud(g,W0*.98-dr,H*(wide?.2:.385)-mix*H*(wide?.0:.185),cw*.7,c1,c2,.93,-1);
+      const fly=calm?.3:(time*.022)%1.3;crane(W0*(.1+fly*.9),H*(wide?.3:.36)-fly*H*.09-mix*H*(wide?0:.02),m0*.17,sin(time*2.2)*.5,1,1-(wide?write:mix));crane(W0*(-.1+fly*.9),H*(wide?.38:.43)-fly*H*.09,m0*.125,sin(time*2.2+1)*.5,1,1-(wide?write:mix));
     if(pop>0)pouch(gx,gy+(calm||phase!=='gift'?0:-abs(sin(time*2.4))*4),size0*(.7+.3*pop),open,pop);
     g.globalAlpha=1;
     if(write>0){const x0=nx-nw/2;g.drawImage(nameC,800-nameW/2,0,nameW*write,420,x0,ny-nh/2,nw*write,nh);if(write<1)for(let i=0;i<2;i++)spark(x0+nw*write,ny+sin(clock*9)*nh*.18,40,0,5,true)}
