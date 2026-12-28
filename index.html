@@ -215,7 +215,9 @@ showSent();
 // ───── 보내기 ─────
 const note=s=>$('note').textContent=s;
 const shareText=()=>(name?name+'님이 ':'')+TEXT.share;
-const link=()=>location.href.split('#')[0]+'#'+encode(name);
+// 카카오톡 등은 주소마다 미리보기를 저장해 둔다. 미리보기 그림이나 문구를 바꾸면 이 값도 바꿔야 새로 읽어 간다
+const PREVIEW='2027';
+const link=()=>location.origin+location.pathname+'?'+PREVIEW+'#'+encode(name);
 async function copyLink(msg){
   try{await navigator.clipboard.writeText(shareText()+'\n'+link());note(msg)}
   catch(e){note('복사가 막혀 있어요. 이 주소를 길게 눌러 복사하세요: '+link())}
