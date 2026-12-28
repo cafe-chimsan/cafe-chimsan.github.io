@@ -371,7 +371,7 @@ function scene(){
     // 작게 그려서 키우면 가장자리가 눈처럼 부드러워진다
     X.imageSmoothingQuality='high';X.drawImage(mk(w/4,h/4,x=>{x.scale(.25,.25);
       const f=lin(x,0,Y(.955),0,Y(.995),tint(1,0),tint(1));x.fillStyle=f;x.beginPath();x.moveTo(w*.43,Y(.95));x.lineTo(w*.585,Y(.95));x.lineTo(w*.66,Y(1.01));x.lineTo(w*.35,Y(1.01));x.fill();
-      x.fillStyle=tint(1);x.fillRect(0,Y(.996),w,h);
+      x.fillStyle=lin(x,0,Y(.945),0,Y(.994),[0,tint(1.04,0)],[.5,tint(1.04,.3)],[1,tint(1.04)]);x.fillRect(0,Y(.945),w,h);
       // 양옆은 돌담과 비탈 아래를 덮는 눈더미
       for(const [a,b,t] of [[0,.46,.955],[1,.58,.94]]){x.beginPath();x.moveTo(w*a,Y(t));x.bezierCurveTo(w*mixv(a,b,.45),Y(t),w*mixv(a,b,.7),Y(.992),w*b,Y(1));x.lineTo(w*b,h);x.lineTo(w*a,h);x.fillStyle=lin(x,0,Y(t),0,Y(1.06),tint(1.08),tint(1));x.fill()}
       x.globalCompositeOperation='source-atop';
@@ -380,6 +380,7 @@ function scene(){
       x.fillStyle=lin(x,0,Y(1.08),0,h,'rgba(70,40,40,0)','rgba(70,40,40,.3)');x.fillRect(0,Y(1.08),w,h)}),0,0,w,h);
     for(let i=0;i<5200;i++){const u=random()*w,v=Y(1)+random()*(h-Y(1));X.fillStyle=i%2?'rgba(255,248,235,.2)':'rgba(60,45,60,.13)';X.fillRect(u,v,rnd(1,3),rnd(.8,1.8))}});
   const YA=yard(TA),YA2=yard(TA2,true);
+  for(const [t,y] of [[TA,YA],[TA2,YA2]])t.getContext('2d').drawImage(y,0,t.height*YARD[0]);
 
   const line=(pts,n,sag=0)=>{const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
     return Array.from({length:n},(_,k)=>{const d=k/(n-1)*L[L.length-1];let i=1;while(i<pts.length-1&&L[i]<d)i++;const u=(d-L[i-1])/(L[i]-L[i-1]||1),a=pts[i-1],b=pts[i];return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u+sag*sin(u*PI)]})};
@@ -399,7 +400,7 @@ function scene(){
   let W=1,H=1,D=1,wide=false,cx=0;
   const {exp,log}=Math;
   const at=(im,f,x,y)=>[(x*im.width-f.x)*f.s,(y*im.height-f.y)*f.s];
-  const photo=(im,yd,f,a)=>{const w=im.width*f.s,h=im.height*f.s,x=-f.x*f.s,y=-f.y*f.s;g.globalAlpha=a;g.drawImage(im,x,y,w,h);if(y+h*.94<H)g.drawImage(yd,x,y+h*YARD[0],w,yd.height*f.s);g.globalAlpha=1};
+  const photo=(im,yd,f,a)=>{const w=im.width*f.s,h=im.height*f.s,x=-f.x*f.s,y=-f.y*f.s;g.globalAlpha=a;const b=Math.ceil((y+h)*D)/D,c=im.height*(1-YARD[0])|0;g.drawImage(im,x,y,w,b-y);if(b<H)g.drawImage(yd,0,c,yd.width,yd.height-c,x,b,w,(yd.height-c)*f.s);g.globalAlpha=1};
 
   // ───── 전통 그림 ─────
   const disc=(x,X,Y,r)=>{x.beginPath();x.arc(X,Y,r,0,TAU);x.fill()};
