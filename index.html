@@ -28,8 +28,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #tap{position:fixed;left:0;top:0;width:110px;height:110px;margin:-55px;padding:0;border:0;border-radius:50%;background:none;color:#ffe9a8;font-family:inherit;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .5s}
 #tap.on{opacity:1;visibility:visible}
 #tap i{position:absolute;inset:20px;border:2px solid #ffe9a8;border-radius:50%;animation:ring 1.5s ease-out infinite}
-#tap span{position:absolute;top:104px;left:50%;width:220px;margin-left:-110px;font-size:17px;font-weight:700;text-shadow:0 2px 10px #000}
-#tap.up span{top:auto;bottom:var(--o,112px)}
 #tap:focus-visible{outline:3px solid #fff}
 @keyframes ring{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.5);opacity:0}}
 #msg{top:3.5%}
@@ -72,7 +70,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffd6
 [hidden]{display:none!important}
 @media(min-aspect-ratio:1/1){body{--pw:calc(min(380px,36vw) + 20px)}#share{left:auto;right:20px;bottom:20px;width:min(380px,36vw);max-height:calc(100% - 40px);border-radius:22px}#share form{flex-wrap:wrap}#share form input{flex:1 1 150px}#share form .b{flex:1 0 70px}}
 @media(prefers-reduced-motion:reduce){#tap i{animation:none}*{transition:none!important}}
-#tap span{top:var(--u,104px);width:max-content;max-width:300px;left:50%;margin:0;transform:translateX(-50%);padding:5px 15px 6px;border-radius:99px;background:#2a1512c4;color:#fff6e2;text-shadow:none;font-size:16px}
+#tap .point{position:absolute;left:50%;bottom:var(--o,112px);width:300px;margin-left:-150px;display:grid;justify-items:center;pointer-events:none;animation:point 1.1s ease-in-out infinite alternate}
+#tap #hint{position:static;width:auto;margin:0 0 5px;padding:7px 18px 9px;border:2px solid #b3261e;border-radius:99px;background:#fff8e8;color:#8c1f18;font-size:20px;font-weight:700;line-height:1.3;text-shadow:none;box-shadow:0 4px 16px #0007}
+#tap .point svg{display:block;width:58px;height:83px;filter:drop-shadow(0 3px 6px #0008)}
+@keyframes point{from{transform:translateY(-9px)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){#tap .point{animation:none}}
 #intro b,#msg h1{font-style:normal;font-family:"Song Myung",serif;font-weight:400;letter-spacing:-.01em}#intro b{font-family:"Yeon Sung","Song Myung",serif;margin-bottom:.1em}
 body,button,input{font-family:"Gowun Batang","Noto Serif KR",serif!important}.t{font-weight:700}#msg h1{font-size:min(8.6vw,5.4vh)}
 #promo img{border-color:#b98a3a}
@@ -94,7 +96,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline-color:#1f5f9c}#
 <canvas id="c" aria-hidden="true"></canvas>
 <p class="t" id="intro"><b id="who"></b><span id="line"></span></p>
 <div class="t" id="brand"><svg><use href="#logo"/></svg>카페 : 침산</div>
-<button id="tap"><i></i><span id="hint"></span></button>
+<button id="tap"><i></i><div class="point"><span id="hint"></span><svg viewBox="0 0 64 92" aria-hidden="true"><g stroke="#5a1f18" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fff4e4" d="M20 22H46C50 30 52 39 51 50C51 57 42.5 58 41.5 53C40.5 60 32.5 60 32.5 54V83C32.5 90.5 21 90.5 21 83V53C14.5 49 11 42 12 35C13 30 18 28 20 22Z"/><path fill="none" d="M41.5 53V44M32.5 54V44M21 53V41"/></g>
+<path fill="#b3261e" d="M13 2h40v13H13z"/><path fill="#fffdf6" d="M13 14h40v8H13z"/><path fill="none" stroke="#5a1f18" stroke-width="2.4" stroke-linejoin="round" d="M13 2h40v20H13z"/></svg></div></button>
 <div class="t" id="msg"><h1 id="m1"></h1><p id="m2"></p><p id="m3"></p></div>
 <button id="snd" aria-label="음악 끄기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="none" d="M3 9v6h4l5 4V5L7 9z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 <button id="tune" aria-label="배경음악 고르기" aria-expanded="false" aria-controls="songs" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
@@ -355,9 +358,12 @@ function scene(){
       s.globalCompositeOperation='destination-in';s.drawImage(mask,0,0)});
     x.globalCompositeOperation='source-over';x.globalAlpha=a;x.drawImage(S,0,0)});
   const SUNA=[[.385,.715],[.577,.685]],SUNB=[.315,.498],SUNW=[.15,.492];   // 사진 속 해 위치: 카페 사진 [뜨기 전, 뜬 뒤], 호수 사진 [세로 화면], [가로 화면]
+  // 카페 건물과 그 둘레를 또렷하게: 이웃 점과의 차이를 키우고 명암을 조금 올린다
+  const crisp=(im)=>mk(im.naturalWidth*ZA,im.naturalHeight*ZA,(x,w,h)=>{x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);const X=w*.44|0,Y=h*.62|0,n=w*.36|0,m=h-Y,d=x.getImageData(X,Y,n,m),p=d.data,o=p.slice(),D=3;
+    for(let i=D;i<m-D;i++)for(let j=D;j<n-D;j++)for(let c=0;c<3;c++){const k=(i*n+j)*4+c,a=(o[k-D*4]+o[k+D*4]+o[k-D*n*4]+o[k+D*n*4])/4,e=min(1,min(i,j,n-j)/60);p[k]=o[k]+e*((o[k]-a)*1.1+(o[k]-128)*.12)}x.putImageData(d,X,Y)});
   // 새벽 카페, 해가 뜬 카페, 해 뜨는 호수
   const TA=tone(PA,MA,['#3a3350','#43303f','#54404e'],['#1f1c3c','#47283f','#93452c','#d97a2c'],.93,[...SUNA[0],.3]),
-    TA2=tone(PA,MA,['#6b4a38','#8a5a3c','#d09a6c'],['#6a4322','#99611f','#d07d22','#f29a30'],.93,[...SUNA[1],.62]),
+    TA2=tone(crisp(PA),MA,['#8a6a58','#dcbc9e','#ffe8cd'],['#6a4322','#99611f','#d07d22','#f29a30'],.93,[...SUNA[1],.62]),
     TBS=[SUNB,SUNW].map(s=>tone(PB,MB,['#4a3028','#5c3a28','#c08a60'],['#5b3a20','#8d591f','#cc7a22','#f0982f'],.95,[...s,.62]));
 
   const line=(pts,n,sag=0)=>{const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
@@ -458,11 +464,11 @@ function scene(){
     g.restore()}
   // 해: 하늘 그림(mask) 모양대로 잘라 나무와 산 뒤에 두고, 눈부신 빛만 앞으로 조금 번지게 한다
   const SL=mk(640,640,()=>{}),SX=SL.getContext('2d'),HALO=glow('#ff9a26'),CORE=mk(256,256,x=>{const q=x.createRadialGradient(128,128,0,128,128,128);q.addColorStop(0,'#ffffff');q.addColorStop(.55,'#fffce8');q.addColorStop(.72,'#ffee8a');q.addColorStop(.86,'#ffc93c');q.addColorStop(1,'rgba(255,160,30,0)');x.fillStyle=q;x.fillRect(0,0,256,256)});
-  function sun(mask,f,X,Y,R,k,a=1){const B=R*14,l=X-B/2,t=Y-B/2,u=640/B;
+  function sun(mask,f,X,Y,R,k,a=1,haze=1){const B=R*14,l=X-B/2,t=Y-B/2,u=640/B;
     SX.globalCompositeOperation='source-over';SX.globalAlpha=1;SX.clearRect(0,0,640,640);SX.globalAlpha=.55+.4*k;SX.drawImage(HALO,0,0,640,640);SX.drawImage(EMBER,320-R*3.4*u,320-R*3.4*u,R*6.8*u,R*6.8*u);SX.globalAlpha=1;SX.drawImage(CORE,320-R*u,320-R*u,R*2*u,R*2*u);
     SX.globalCompositeOperation='destination-in';SX.drawImage(mask,(-f.x*f.s-l)*u,(-f.y*f.s-t)*u,mask.width*f.s*u,mask.height*f.s*u);
     g.globalAlpha=a;g.drawImage(SL,l,t,B,B);
-    g.globalCompositeOperation='lighter';g.globalAlpha=a*(.16+.2*k)*(1+(calm?0:.05*sin(time*1.7)));g.drawImage(HALO,X-R*5,Y-R*5,R*10,R*10);g.globalAlpha=a*(.2+.1*k);g.drawImage(EMBER,X-R*1.9,Y-R*1.9,R*3.8,R*3.8);
+    g.globalCompositeOperation='lighter';g.globalAlpha=a*haze*(.16+.2*k)*(1+(calm?0:.05*sin(time*1.7)));g.drawImage(HALO,X-R*5,Y-R*5,R*10,R*10);g.globalAlpha=a*haze*(.2+.1*k);g.drawImage(EMBER,X-R*1.9,Y-R*1.9,R*3.8,R*3.8);
     g.globalCompositeOperation='source-over';g.globalAlpha=1}
 
   // 이름 글씨
@@ -485,7 +491,7 @@ function scene(){
   const cam={...CAM[0]};
   let time=0,last=0,lit=0,shine=0,mix=0,open=0,write=0,pop=0,first=true;
   function reset(){music.full(false);lit=shine=mix=open=write=pop=0;sparks.length=0;Object.assign(cam,CAM[wide?2:0])}
-  const tapAt=(x,y,up)=>{$('tap').style.transform=`translate(${x}px,${y}px)`;$('tap').classList.toggle('up',!!up)};
+  const tapAt=(x,y)=>{$('tap').style.transform=`translate(${x}px,${y}px)`};
   const FLY=calm?1.2:4.6;
   function frame(ms){
     requestAnimationFrame(frame);if(document.hidden)return;
@@ -498,10 +504,10 @@ function scene(){
     const nw=min((wide?cx*2:W)*.92,nameW/420*H*(wide?.24:.17)),nh=nw*420/nameW,nx=cx,ny=H*(wide?.43:.315);
     const rise=ease(lit),sp=at(TA,fa,SUNA[0][0]+(SUNA[1][0]-SUNA[0][0])*rise,SUNA[0][1]+(SUNA[1][1]-SUNA[0][1])*rise),R=clamp(m0*.085,30,58);
 
-    if(phase==='intro'){$('tap').style.setProperty('--o','92px');tapAt(sp[0],sp[1],true);$('tap').classList.toggle('on',clock>.8)}
+    if(phase==='intro'){$('tap').style.setProperty('--o',55+R*.75+'px');tapAt(sp[0],sp[1]);$('tap').classList.toggle('on',clock>.8)}
     else if(phase==='fly'){lit=clamp(clock/FLY);if(clock>=FLY)go('glow')}
     else if(phase==='glow'){if(clock>(calm?.5:1.7))go('gift')}
-    else if(phase==='gift'){pop=ease((clock-.9)/.6);if(clock>1.8&&!$('tap').classList.contains('on')){$('hint').textContent=TEXT.hintGift;$('tap').style.setProperty('--u',61+size0*.42+'px');tapAt(gx,gy-size0*.42);$('tap').classList.add('on')}}
+    else if(phase==='gift'){pop=ease((clock-.9)/.6);if(clock>1.8&&!$('tap').classList.contains('on')){$('hint').textContent=TEXT.hintGift;$('tap').style.setProperty('--o',55+size0*.12+'px');tapAt(gx,gy-size0*.42);$('tap').classList.add('on')}}
     else if(phase==='open'){pop=1;open=ease(clock/1.1);write=clamp((clock-1.7)/2.3);
       if(clock<1.5)for(let i=0;i<3;i++)spark(gx+rnd(-1,1)*size0*.2,gy-size0*.85,90,250,i?6:3.5,i);if(clock>5.2)go('end')}
     else pop=open=write=1;
@@ -510,7 +516,7 @@ function scene(){
     // 카페 사진
     photo(TA,fa,1);photo(TA2,fa,ease(lit*1.15));
     if(mix<1)windows(fa,(1-mix)*(1-ease(lit*1.6-.6)*.55)*clamp((lit-.45)*6));
-    if(mix<1)sun(MA,fa,sp[0],sp[1],R*(1+.15*rise),rise,1-mix);
+    if(mix<1)sun(MA,fa,sp[0],sp[1],R*(1+.05*rise),rise,1-mix,1-rise*.7);
     if(mix<1)ropes(RA,TA,fa,1-mix,lit>0?lit*1.15:-1);
     if(mix>0){photo(TB,fb,mix);sun(MB,fb,...at(TB,fb,...(wide?SUNW:SUNB)),R*1.15,1,mix);ropes(RB,TB,fb,mix,2,clamp(min(W,H)*.125,44,84))}
     // 구름, 학
